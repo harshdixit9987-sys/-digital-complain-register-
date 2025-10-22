@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Complaint Register</title>
+
+<!-- React + ReactDOM + Babel -->
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Poppins', sans-serif; color: #fff; overflow-x: hidden; transition: background 0.6s, color 0.6s; }
+
+  video.background-video { position: fixed; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
+  .overlay { position:fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.6); z-index:-1; transition: background 0.6s; }
+
+  .container {
+    max-width: 1000px; margin: 70px auto;
+    background: rgba(255,255,255,0.08); padding: 30px;
+    border-radius: 18px; box-shadow: 0 0 25px rgba(255,255,255,0.1);
+    backdrop-filter: blur(8px); animation: fadeIn 1s ease-in;
+  }
+
+  @keyframes fadeIn { from { opacity:0; transform:translateY(20px);} to {opacity:1; transform:translateY(0);} }
+
+  .launch-screen {
+    position: fixed; top:0; left:0; width:100%; height:100%;
+    background: radial-gradient(circle, #000 40%, #111);
+    display:flex; flex-direction: column; align-items:center; justify-content:center;
+    z-index:50; color:white;
+  }
+
+  .logo {
+    font-size:3em; font-weight:700; letter-spacing:3px; color:#00bcd4;
+    text-shadow:0 0 10px #00bcd4, 0 0 30px #00bcd4;
+    animation: typing 2s steps(6) backwards, blink 0.7s infinite;
+  }
+
+  @keyframes typing { from { width:0; } to { width:100%; } }
+  @keyframes blink { 50% { border-color:transparent; } }
+
+  .enter-btn {
+    margin-top: 30px; padding: 12px 25px; border-radius: 10px;
+    border: none; background: #00bcd4; color: white; font-size:1.1em; font-weight:bold;
+    cursor:pointer; box-shadow: 0 0 20px #00bcd4; opacity:0;
+    animation: fadeBtn 1.5s ease-in-out 2.2s forwards;
+  }
+
+  @keyframes fadeBtn { from { opacity:0; transform: scale(0.8); } to { opacity:1; transform: scale(1); } }
+  .enter-btn:hover { background:#0288d1; box-shadow:0 0 30px #0288d1; }
+
+  h1 { text-align:center; font-size:2em; margin-bottom:20px; color:#00bcd4; }
+
+  form { display:flex; flex-direction:column; gap:12px; }
+  input, select, textarea { padding:10px; border-radius:10px; border:none; outline:none; font-size:1em; color:#222; }
+  textarea { resize:none; }
+
+  button { border:none; padding:10px 14px; border-radius:10px; cursor:pointer; color:white; font-weight:600; transition:0.3s; }
+  .btn-primary { background:#00bcd4; } .btn-primary:hover { background:#0288d1; }
+  .btn-delete { background:crimson; } .btn-delete:hover { background:darkred; }
+  .btn-edit { background:#ff9800; } .btn-edit:hover { background:#f57c00; }
+  .btn-toggle { background:#444; }
+
+  table { width:100%; margin-top:20px; border-collapse:collapse; color:inherit; animation: fadeIn 1.2s ease-in; }
+  th, td { border-bottom:1px solid rgba(255,255,255,0.15); padding:10px; text-align:left; font-size:14px; }
+  th { background: rgba(255,255,255,0.05); }
+
+  .badge { padding:5px 10px; border-radius:8px; font-weight:bold; color:white; }
+  .Pending { background: orange; } .InProgress { background: dodgerblue; } .Resolved { background: limegreen; }
+
+  .summary { display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; justify-content: space-around; }
+  .summary div { flex:1; min-width:120px; text-align:center; padding:10px; border-radius:12px; background:rgba(255,255,255,0.1); transition: transform 0.3s; animation:fadeIn 1.2s ease; }
+  .summary div:hover { transform: scale(1.05); }
+
+  .toast { position:fixed; top:20px; right:20px; background:#4caf50; color:white; padding:12px 20px; border-radius:10px; animation:fadeInOut 3s ease-in-out; z-index:10; font-weight:500; }
+  @keyframes fadeInOut { 0%{opacity:0;transform:translateY(-20px);}10%{opacity:1;transform:translateY(0);}90%{opacity:1;}100%{opacity:0;transform:translateY(-20px);} }
+
+  body.light { color:#111; }
+  body.light .container { background: rgba(0,0,0,0.05); }
+  body.light .overlay { background: rgba(255,255,255,0.5); }
+  body.light .btn-primary { background:#0077b6; }
+  body.light th { background: rgba(0,0,0,0.05); }
+
+  @media (max-width:700px) {
+    .summary { flex-direction:column; align-items:center; }
+    table, thead, tbody, th, td, tr { display:block; }
+    tr { margin-bottom:10px; }
+    td::before { content: attr(data-label); display:block; font-weight:bold; color:#00bcd4; }
+    th { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<video autoplay muted loop class="background-video">
+  <source src="https://v.ftcdn.net/03/20/15/01/700_F_320150133_6jIIrxO442hPTP32bKoq9CzaAWcu9NT5_ST.mp4" type="video/mp4">
+</video>
+<div class="overlay"></div>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+const uid = () => Date.now() + Math.random().toString(36).substring(2,6);
+
+const LaunchScreen = ({ onEnter }) => (
+  <div className="launch-screen">
+    <div className="logo">Digital Complaint Register</div>
+    <button className="enter-btn" onClick={onEnter}>Enter</button>
+  </div>
+);
+
+function App() {
+  const [entered, setEntered] = useState(false);
+  const [complaints, setComplaints] = useState(() => JSON.parse(localStorage.getItem("complaints")) || []);
+  const [form, setForm] = useState({ name:"", type:"", desc:"", priority:false });
+  const [editingId, setEditingId] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [theme, setTheme] = useState(localStorage.getItem("theme") || "dark");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [sortOrder, setSortOrder] = useState("Newest");
+
+  useEffect(() => localStorage.setItem("complaints", JSON.stringify(complaints)), [complaints]);
+  useEffect(() => { document.body.className = theme; localStorage.setItem("theme", theme); }, [theme]);
+
+  const showToast = (msg, color="#4caf50") => { setToast({msg,color}); setTimeout(()=>setToast(null),3000); };
+
+  const addComplaint = e => {
+    e.preventDefault();
+    if(!form.name || !form.type || !form.desc) return showToast("Fill all fields!","#ff9800");
+
+    if(editingId){
+      setComplaints(complaints.map(c=>c.id===editingId ? {...c,...form} : c));
+      setEditingId(null); showToast("Updated!");
+    } else {
+      const newC = {...form, id:uid(), status:"Pending", date:new Date().toLocaleString()};
+      setComplaints([newC,...complaints]); showToast("Added!");
+    }
+    setForm({ name:"", type:"", desc:"", priority:false });
+  };
+
+  const editComplaint = c => { setForm({ name:c.name, type:c.type, desc:c.desc, priority:c.priority }); setEditingId(c.id); };
+  const changeStatus = id => { setComplaints(complaints.map(c=>c.id===id?{...c, status:c.status==="Pending"?"InProgress":c.status==="InProgress"?"Resolved":"Pending"}:c)); showToast("Status Updated!"); };
+  const deleteC = id => { setComplaints(complaints.filter(c=>c.id!==id)); showToast("Deleted!","crimson"); };
+  const count = status => complaints.filter(c=>c.status===status).length;
+
+  const filtered = complaints
+    .filter(c=> (c.name.toLowerCase().includes(search.toLowerCase()) || c.type.toLowerCase().includes(search.toLowerCase()) || c.status.toLowerCase().includes(search.toLowerCase())) && (filter==="All"||c.status===filter))
+    .sort((a,b)=>sortOrder==="Newest"?new Date(b.date)-new Date(a.date):new Date(a.date)-new Date(b.date));
+
+  if(!entered) return <LaunchScreen onEnter={()=>setEntered(true)} />;
+
+  return (
+    <div className="container">
+      {toast && <div className="toast" style={{background:toast.color}}>{toast.msg}</div>}
+
+      <h1>📝 Digital Complaint Register</h1>
+      <button className="btn-toggle" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>
+        Toggle {theme==="dark"?"☀ Light":"🌙 Dark"} Mode
+      </button>
+
+      <form onSubmit={addComplaint}>
+        <input placeholder="Your Name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>
+        <select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}>
+          <option value="">Select Type</option>
+          <option>Electrical</option><option>Plumbing</option><option>Cleaning</option><option>Wi-Fi</option><option>Furniture</option><option>Other</option>
+        </select>
+        <textarea rows="3" placeholder="Describe the issue..." value={form.desc} onChange={e=>setForm({...form,desc:e.target.value})}></textarea>
+        <label style={{display:"flex",alignItems:"center",gap:"5px"}}>
+          <input type="checkbox" checked={form.priority} onChange={e=>setForm({...form,priority:e.target.checked})}/> Priority
+        </label>
+        <button className="btn-primary">{editingId?"Save Changes":"Submit Complaint"}</button>
+      </form>
+
+      {editingId && <button onClick={()=>{setEditingId(null);setForm({name:"",type:"",desc:"",priority:false})}} className="btn-delete" style={{marginTop:"10px"}}>Cancel Edit</button>}
+
+      <div style={{display:"flex",gap:"10px",marginTop:"20px",flexWrap:"wrap"}}>
+        <input placeholder="Search..." value={search} onChange={e=>setSearch(e.target.value)} style={{flex:1,padding:"10px",borderRadius:"10px"}}/>
+        <select value={filter} onChange={e=>setFilter(e.target.value)} style={{padding:"10px",borderRadius:"10px"}}>
+          <option>All</option><option>Pending</option><option>InProgress</option><option>Resolved</option>
+        </select>
+        <select value={sortOrder} onChange={e=>setSortOrder(e.target.value)} style={{padding:"10px",borderRadius:"10px"}}>
+          <option>Newest</option><option>Oldest</option>
+        </select>
+      </div>
+
+      <div className="summary">
+        <div><b>Pending</b><br/>{count("Pending")}</div>
+        <div><b>In Progress</b><br/>{count("InProgress")}</div>
+        <div><b>Resolved</b><br/>{count("Resolved")}</div>
+        <div><b>Priority</b><br/>{complaints.filter(c=>c.priority).length}</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th><th>Type</th><th>Description</th><th>Status</th><th>Priority</th><th>Date</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filtered.length===0?(
+            <tr><td colSpan="7" style={{textAlign:"center",padding:"20px"}}>No complaints found.</td></tr>
+          ):(
+            filtered.map(c=>(
+              <tr key={c.id}>
+                <td data-label="Name">{c.name}</td>
+                <td data-label="Type">{c.type}</td>
+                <td data-label="Description">{c.desc}</td>
+                <td data-label="Status"><span className={`badge ${c.status}`}>{c.status}</span></td>
+                <td data-label="Priority">{c.priority?"⚠️":""}</td>
+                <td data-label="Date">{c.date}</td>
+                <td data-label="Action">
+                  <button onClick={()=>changeStatus(c.id)} className="btn-primary">Next</button>
+                  <button onClick={()=>editComplaint(c)} className="btn-edit" style={{marginLeft:"5px"}}>Edit</button>
+                  <button onClick={()=>deleteC(c.id)} className="btn-delete" style={{marginLeft:"5px"}}>Delete</button>
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
